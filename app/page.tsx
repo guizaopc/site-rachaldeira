@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import NextImage from 'next/image';
 import { createClient } from '@/lib/supabase/server';
+import { getLiveNow } from '@/lib/festival-server';
+import { LiveBanner } from '@/components/festival/live-banner';
 import { CalendarDays, Trophy, Instagram, Crown, Medal, ShieldCheck, ArrowRight, ArrowUpRight } from 'lucide-react';
 
 function PlayerRow({ player }: { player: any }) {
@@ -57,6 +59,7 @@ function HighlightCard({ label, icon: Icon, players, chip }: {
 }
 
 export default async function Home() {
+    const liveNow = await getLiveNow();
     let members: any[] = [];
     let lastRacha: any = null;
     let rachas: any[] = [];
@@ -158,6 +161,7 @@ export default async function Home() {
                                 Campeonatos
                             </Link>
                         </div>
+                        {liveNow && <LiveBanner live={liveNow} />}
                     </div>
                 </div>
             </section>

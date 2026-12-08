@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, CalendarDays, Trophy, Home, LayoutDashboard, Shuffle, Image as ImageIcon, Menu, X, ChevronRight, Target, Bell, ClipboardCheck, ClipboardList, MessageSquare } from 'lucide-react';
+import { Users, CalendarDays, Trophy, Home, LayoutDashboard, Shuffle, Image as ImageIcon, Menu, X, ChevronRight, Target, Bell, ClipboardCheck, ClipboardList, MessageSquare, PartyPopper } from 'lucide-react';
 
 interface AdminClientLayoutProps {
     children: React.ReactNode;
@@ -24,6 +24,7 @@ export default function AdminClientLayout({
         { href: '/admin/scouts', label: 'Scouts', icon: Target },
         { href: '/admin/rachas', label: 'Rachas', icon: CalendarDays },
         { href: '/admin/campeonatos', label: 'Campeonatos', icon: Trophy },
+        { href: '/admin/festival', label: 'Festival', icon: PartyPopper },
         { href: '/admin/galeria', label: 'Galeria', icon: ImageIcon },
         { href: '/admin/sorteio', label: 'Sorteio', icon: Shuffle },
         { href: '/admin/notificacoes', label: 'Notificações', icon: Bell },
@@ -85,7 +86,8 @@ export default function AdminClientLayout({
                 <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
                     {navItems.map((item) => {
                         const isActive = pathname === item.href ||
-                            (item.href === '/admin/reunioes' && pathname.startsWith('/admin/reunioes/'));
+                            (item.href === '/admin/reunioes' && pathname.startsWith('/admin/reunioes/')) ||
+                            (item.href === '/admin/festival' && pathname.startsWith('/admin/festival/'));
                         const Icon = item.icon;
                         return (
                             <Link

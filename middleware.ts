@@ -56,6 +56,7 @@ export async function middleware(request: NextRequest) {
         request.nextUrl.pathname.startsWith('/api/cron/') ||
         request.nextUrl.pathname.startsWith('/rachas') ||
         request.nextUrl.pathname.startsWith('/campeonatos') ||
+        request.nextUrl.pathname.startsWith('/festival') ||
         request.nextUrl.pathname.startsWith('/galeria') ||
         request.nextUrl.pathname.startsWith('/stats') ||
         request.nextUrl.pathname.startsWith('/rank') ||

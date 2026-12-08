@@ -51,11 +51,26 @@ function buildSnakeSlots(numTeams: number, teamCapacities: number[]): number[] {
     return slots;
 }
 
-function sortByLevel(arr: Member[]): Member[] {
-    return [...arr].sort((a, b) => {
-        const diff = (b.level || 1) - (a.level || 1);
-        return diff !== 0 ? diff : Math.random() - 0.5;
-    });
+const lvl = (m: Member) => m.level || 1;
+
+// Fisher-Yates: embaralhamento uniforme de verdade
+function shuffle<T>(arr: T[]): T[] {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+// Ordena por nível com um "ruído" aleatório, para jogadores de níveis
+// próximos trocarem de posição entre um sorteio e outro
+const LEVEL_NOISE = 1.2;
+function noisySortByLevel(arr: Member[]): Member[] {
+    return shuffle(arr)
+        .map(m => ({ m, k: lvl(m) + (Math.random() - 0.5) * LEVEL_NOISE }))
+        .sort((a, b) => b.k - a.k)
+        .map(x => x.m);
 }
 
 function isGK(pos: string | null) {
@@ -70,30 +85,21 @@ function isDEF(pos: string | null) {
     return p.includes('zag') || p.includes('bec');
 }
 
-function drawTeams(members: Member[]): Member[][] {
-    const selectedMembers = members.filter(m => !isGK(m.position));
-    const totalPlayers = selectedMembers.length;
-    if (totalPlayers === 0) return [];
-
-    const numTeams = Math.max(2, Math.ceil(totalPlayers / TEAM_SIZE));
-    const remainder = totalPlayers % TEAM_SIZE;
-
-    // First (numTeams-1) teams get 5, last gets remainder (unless divisible by 5)
-    const teamCapacities = Array.from({ length: numTeams }, (_, i) =>
-        remainder === 0 || i < numTeams - 1 ? TEAM_SIZE : remainder
-    );
-
+// Gera uma divisão candidata: snake draft com ruído de nível e ordem de escolha aleatória
+function buildCandidate(players: Member[], teamCapacities: number[]): Member[][] {
+    const numTeams = teamCapacities.length;
     const newTeams: Member[][] = Array.from({ length: numTeams }, () => []);
 
-    // Snake slots para todos os times, garantindo distribuição equilibrada por nível
-    const slots = buildSnakeSlots(numTeams, teamCapacities);
+    // Ordem aleatória de quem "escolhe" primeiro no snake
+    const order = shuffle(Array.from({ length: numTeams }, (_, i) => i));
+    const slots = buildSnakeSlots(numTeams, order.map(t => teamCapacities[t])).map(i => order[i]);
 
-    const defs = sortByLevel(selectedMembers.filter(m => !isGK(m.position) && isDEF(m.position)));
-    const others = sortByLevel(selectedMembers.filter(m => !isGK(m.position) && !isDEF(m.position)));
+    const defs = noisySortByLevel(players.filter(m => isDEF(m.position)));
+    const others = players.filter(m => !isDEF(m.position));
 
     let idx = 0;
-    const assign = (players: Member[]) => {
-        for (const p of players) {
+    const assign = (list: Member[]) => {
+        for (const p of list) {
             if (idx < slots.length) {
                 newTeams[slots[idx]].push(p);
                 idx++;
@@ -101,12 +107,76 @@ function drawTeams(members: Member[]): Member[][] {
         }
     };
 
-    // 2 zagueiros por time, do maior nível para o menor
+    // 2 zagueiros por time
     assign(defs.slice(0, numTeams * 2));
-    // Preenche o restante (zagueiros excedentes + meias/atacantes) equilibrado por nível
-    assign(sortByLevel([...defs.slice(numTeams * 2), ...others]));
+    // Restante (zagueiros excedentes + meias/atacantes) equilibrado por nível
+    assign(noisySortByLevel([...defs.slice(numTeams * 2), ...others]));
 
     return newTeams;
+}
+
+// Quanto menor, mais equilibrado (diferença de média de nível + diferença de zagueiros)
+function balanceScore(teams: Member[][]): number {
+    const filled = teams.filter(t => t.length > 0);
+    if (filled.length < 2) return 0;
+    const avgs = filled.map(t => t.reduce((s, m) => s + lvl(m), 0) / t.length);
+    const defCounts = filled.map(t => t.filter(m => isDEF(m.position)).length);
+    return (Math.max(...avgs) - Math.min(...avgs)) + 0.3 * (Math.max(...defCounts) - Math.min(...defCounts));
+}
+
+// Fração de duplas de companheiros do sorteio anterior que continuam juntas (0 a 1)
+function similarity(teams: Member[][], previous: Member[][]): number {
+    if (previous.length === 0) return 0;
+    const prevTeamOf = new Map<string, number>();
+    previous.forEach((t, i) => t.forEach(m => prevTeamOf.set(m.id, i)));
+    let prevPairs = 0;
+    let keptPairs = 0;
+    for (const team of teams) {
+        for (let i = 0; i < team.length; i++) {
+            for (let j = i + 1; j < team.length; j++) {
+                const a = prevTeamOf.get(team[i].id);
+                const b = prevTeamOf.get(team[j].id);
+                if (a !== undefined && a === b) keptPairs++;
+            }
+        }
+    }
+    for (const t of previous) prevPairs += (t.length * (t.length - 1)) / 2;
+    return prevPairs === 0 ? 0 : keptPairs / prevPairs;
+}
+
+const CANDIDATES = 400;
+const BALANCE_TOLERANCE = 0.3; // aceita times até 0,3 de média de nível acima do melhor equilíbrio encontrado
+
+function drawTeams(members: Member[], previous: Member[][] = []): Member[][] {
+    const selectedMembers = members.filter(m => !isGK(m.position));
+    const totalPlayers = selectedMembers.length;
+    if (totalPlayers === 0) return [];
+
+    const numTeams = Math.max(2, Math.ceil(totalPlayers / TEAM_SIZE));
+    const remainder = totalPlayers % TEAM_SIZE;
+
+    // Primeiros (numTeams-1) times com 5, o último com o resto (se não for divisível por 5)
+    const teamCapacities = Array.from({ length: numTeams }, (_, i) =>
+        remainder === 0 || i < numTeams - 1 ? TEAM_SIZE : remainder
+    );
+
+    // Gera vários sorteios possíveis e avalia cada um
+    const candidates = Array.from({ length: CANDIDATES }, () => {
+        const teams = buildCandidate(selectedMembers, teamCapacities);
+        return { teams, balance: balanceScore(teams), sim: similarity(teams, previous) };
+    });
+
+    // Mantém só os bem equilibrados
+    const best = Math.min(...candidates.map(c => c.balance));
+    const balanced = candidates.filter(c => c.balance <= best + BALANCE_TOLERANCE);
+
+    // Num re-sorteio, prioriza os que mais mudam em relação ao anterior
+    // (escolhe aleatoriamente entre os 5 mais diferentes, para não ficar previsível)
+    const pool = previous.length > 0
+        ? [...balanced].sort((a, b) => a.sim - b.sim).slice(0, 5)
+        : balanced;
+
+    return pool[Math.floor(Math.random() * pool.length)].teams;
 }
 
 const TEAM_COLORS = [
@@ -177,7 +247,7 @@ export function TeamDrawer({ confirmedMembers, nonConfirmedMembers, rachaLocatio
         if (selected.length === 0) return;
         setIsShuffling(true);
         setTimeout(() => {
-            setTeams(drawTeams(selected));
+            setTeams(prev => drawTeams(selected, prev));
             setIsShuffling(false);
         }, 800);
     };

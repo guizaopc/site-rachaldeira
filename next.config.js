@@ -10,6 +10,10 @@ const securityHeaders = [
 
 const nextConfig = {
     poweredByHeader: false,
+    experimental: {
+        // Upload de logos/capas do Festival via server action
+        serverActions: { bodySizeLimit: '6mb' },
+    },
     images: {
         remotePatterns: [
             {

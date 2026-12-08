@@ -6,6 +6,7 @@ import { ConditionalNavbar } from "@/components/layout/conditional-navbar";
 import { ConditionalFooter } from "@/components/layout/conditional-footer";
 import { Toaster } from "sonner";
 import { TicketButton } from "@/components/ticket-button";
+import { getLiveNow } from "@/lib/festival-server";
 
 
 export const dynamic = 'force-dynamic';
@@ -61,6 +62,7 @@ export default async function RootLayout({
     let user: any = null;
     let profile: any = null;
     let memberData: any = null;
+    const liveNow = await getLiveNow();
 
     try {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -109,7 +111,7 @@ export default async function RootLayout({
     return (
         <html lang="pt-BR">
             <body className={`${poppins.className} antialiased flex flex-col min-h-screen`}>
-                <ConditionalNavbar user={user} profile={profile} member={memberData} />
+                <ConditionalNavbar user={user} profile={profile} member={memberData} liveFestivalId={liveNow?.festivalId ?? null} />
                 <div className="flex-1">
                     {children}
                 </div>
