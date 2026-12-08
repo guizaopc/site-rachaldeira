@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, CalendarDays, Trophy, BarChart3, Award, LogOut, Settings, Menu, X, User, Image as ImageIcon, Medal, PartyPopper } from 'lucide-react';
+import { Home, Users, CalendarDays, Trophy, BarChart3, Award, LogOut, Settings, Menu, X, User, Image as ImageIcon, Medal } from 'lucide-react';
 import NextImage from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 
@@ -11,7 +11,7 @@ interface NavbarProps {
     user: any;
     profile: any;
     member?: { name: string; photo_url: string } | null;
-    /** Festival com jogo/transmissão ao vivo: o link "Festival" ganha o selo e leva direto pra ele. */
+    /** Festival com jogo/transmissão ao vivo: o link "Campeonatos" ganha o selo "Ao vivo". */
     liveFestivalId?: string | null;
 }
 
@@ -30,9 +30,8 @@ export function Navbar({ user, profile, member, liveFestivalId }: NavbarProps) {
         { href: '/', label: 'Home', icon: Home },
         { href: '/integrantes', label: 'Integrantes', icon: Users },
         { href: '/rachas', label: 'Rachas', icon: CalendarDays },
-        { href: '/campeonatos', label: 'Campeonatos', icon: Trophy },
+        { href: '/campeonatos', label: 'Campeonatos', icon: Trophy, live: !!liveFestivalId },
         { href: '/campeonatos/trofeus', label: 'Troféus', icon: Medal },
-        { href: liveFestivalId ? `/festival/${liveFestivalId}` : '/festival', label: 'Festival', icon: PartyPopper, live: !!liveFestivalId },
         { href: '/galeria', label: 'Galeria', icon: ImageIcon },
         { href: '/stats/2026', label: 'Estatísticas', icon: BarChart3 },
         { href: '/rank', label: 'Ranking', icon: Award },
@@ -42,7 +41,6 @@ export function Navbar({ user, profile, member, liveFestivalId }: NavbarProps) {
         { href: '/admin', label: 'Painel Admin', icon: Settings },
         { href: '/admin/rachas', label: 'Admin: Rachas', icon: Settings },
         { href: '/admin/campeonatos', label: 'Admin: Campeonatos', icon: Settings },
-        { href: '/admin/festival', label: 'Admin: Festival', icon: Settings },
     ];
 
     return (
@@ -64,7 +62,7 @@ export function Navbar({ user, profile, member, liveFestivalId }: NavbarProps) {
                     {/* Desktop Navigation */}
                     <div className="hidden lg:flex items-center gap-1">
                         {navLinks.map((link) => {
-                            const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href)) || (link.label === 'Festival' && pathname.startsWith('/festival'));
+                            const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href)) || (link.href === '/campeonatos' && pathname.startsWith('/festival'));
                             return (
                                 <Link
                                     key={link.href}

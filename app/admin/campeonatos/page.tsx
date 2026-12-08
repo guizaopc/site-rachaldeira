@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Modal } from '@/components/ui/modal';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
-import { Pencil, Trash2, Plus, Trophy, Upload } from 'lucide-react';
+import { Pencil, Trash2, Plus, Trophy, Upload, PartyPopper } from 'lucide-react';
+import Link from 'next/link';
 
 export default function AdminCampeonatosPage() {
     const router = useRouter();
@@ -193,10 +194,18 @@ export default function AdminCampeonatosPage() {
                         <Trophy className="text-yellow-600 shrink-0" />
                         Gerenciar Campeonatos
                     </h1>
-                    <Button onClick={() => handleOpenModal()} className="w-full md:w-auto">
-                        <Plus size={20} className="mr-2" />
-                        Novo Campeonato
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                        <Link href="/admin/festival" className="w-full sm:w-auto">
+                            <Button variant="outline" className="w-full">
+                                <PartyPopper size={18} className="mr-2 text-[#af1c15]" />
+                                Gerenciar Festival
+                            </Button>
+                        </Link>
+                        <Button onClick={() => handleOpenModal()} className="w-full md:w-auto">
+                            <Plus size={20} className="mr-2" />
+                            Novo Campeonato
+                        </Button>
+                    </div>
                 </div>
 
                 <Card>

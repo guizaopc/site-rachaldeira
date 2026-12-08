@@ -1,20 +1,36 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { Card, CardContent } from '@/components/ui/card';
-import { Trophy, History, Calendar, MapPin, ArrowRight, Medal, BarChart3 } from 'lucide-react';
+import { Trophy, History, Calendar, MapPin, ArrowRight, Medal, BarChart3, PartyPopper, Users, Crown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FESTIVAL_STATUS, formatDate, type Festival, type FestivalTeam } from '@/lib/festival';
+import { TeamCrest } from '@/components/festival/team-crest';
 
 export default async function CampeonatosPage() {
     const supabase = await createClient();
 
-    // Buscar campeonatos
-    const { data: championships } = await supabase
-        .from('championships')
-        .select('*')
-        .order('start_date', { ascending: false });
+    // Buscar campeonatos e festivais (RLS já esconde festivais em rascunho de quem não é admin)
+    const [{ data: championships }, { data: festivalsData }] = await Promise.all([
+        supabase
+            .from('championships')
+            .select('*')
+            .order('start_date', { ascending: false }),
+        supabase
+            .from('festivals')
+            .select('*')
+            .neq('status', 'rascunho')
+            .order('start_date', { ascending: false, nullsFirst: true }),
+    ]);
 
     const activeChampionships = championships?.filter(c => c.status !== 'completed') || [];
     const pastChampionships = championships?.filter(c => c.status === 'completed') || [];
+
+    const festivals = (festivalsData ?? []) as Festival[];
+    const { data: festivalTeamsData } = festivals.length
+        ? await supabase.from('festival_teams').select('*').in('festival_id', festivals.map(f => f.id))
+        : { data: [] };
+    const festivalTeams = (festivalTeamsData ?? []) as FestivalTeam[];
+    const teamsOf = (id: string) => festivalTeams.filter(t => t.festival_id === id);
 
     return (
         <main className="min-h-screen bg-gray-50">
@@ -38,6 +54,12 @@ export default async function CampeonatosPage() {
                             <Button variant="outline" className="gap-2 rounded-full px-6">
                                 <Medal size={16} />
                                 Troféus
+                            </Button>
+                        </Link>
+                        <Link href="/festival">
+                            <Button variant="outline" className="gap-2 rounded-full px-6">
+                                <PartyPopper size={16} />
+                                Festival
                             </Button>
                         </Link>
                     </div>
@@ -115,6 +137,98 @@ export default async function CampeonatosPage() {
                         </div>
                     )}
                 </section>
+
+                {/* Festival da Diretoria */}
+                {festivals.length > 0 && (
+                    <section id="festival">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-8 border-b border-gray-200 pb-4">
+                            <div className="flex items-center gap-3">
+                                <div className="bg-red-50 p-2 rounded-lg">
+                                    <PartyPopper className="text-[#af1c15]" size={24} />
+                                </div>
+                                <h2 className="text-2xl font-bold text-gray-800">
+                                    Festival da Diretoria
+                                </h2>
+                            </div>
+                            <Link href="/festival">
+                                <Button variant="outline" className="gap-2 rounded-full text-sm">
+                                    Ver todos <ArrowRight size={15} />
+                                </Button>
+                            </Link>
+                        </div>
+
+                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {festivals.map(f => {
+                                const fTeams = teamsOf(f.id);
+                                const status = FESTIVAL_STATUS[f.status];
+                                const champion = f.champion_team_id ? fTeams.find(t => t.id === f.champion_team_id) : null;
+                                return (
+                                    <Link key={f.id} href={`/festival/${f.id}`} className="group h-full block">
+                                        <Card className="h-full hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border-t-4 border-t-[#af1c15] overflow-hidden">
+                                            <CardContent className="p-0 flex flex-col h-full">
+                                                <div className="relative bg-gradient-to-br from-[#093a9f] to-[#061f57] h-40 flex items-center justify-center overflow-hidden">
+                                                    {f.banner_url && (
+                                                        // eslint-disable-next-line @next/next/no-img-element
+                                                        <img src={f.banner_url} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-105 transition-transform duration-700" />
+                                                    )}
+                                                    {f.logo_url ? (
+                                                        // eslint-disable-next-line @next/next/no-img-element
+                                                        <img src={f.logo_url} alt={f.name} className="relative w-28 h-28 object-contain drop-shadow-2xl" />
+                                                    ) : (
+                                                        <PartyPopper className="relative text-white/30" size={56} />
+                                                    )}
+                                                </div>
+                                                <div className="p-6 flex-1 flex flex-col">
+                                                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                                                        <span className={`px-3 py-1 text-[10px] font-black uppercase rounded-full tracking-wide ${status.chip}`}>
+                                                            {status.label}
+                                                        </span>
+                                                        {f.edition && <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">{f.edition}</span>}
+                                                    </div>
+                                                    <h3 className="text-2xl font-black text-gray-900 group-hover:text-[#093a9f] transition-colors tracking-tight">
+                                                        {f.name}
+                                                    </h3>
+                                                    <div className="mt-3 space-y-2 text-sm text-gray-600 flex-1">
+                                                        {f.start_date && (
+                                                            <div className="flex items-center gap-2">
+                                                                <Calendar size={16} className="text-gray-900" />
+                                                                <span>{formatDate(f.start_date)}</span>
+                                                            </div>
+                                                        )}
+                                                        {f.location && (
+                                                            <div className="flex items-center gap-2">
+                                                                <MapPin size={16} className="text-gray-900" />
+                                                                <span>{f.location}</span>
+                                                            </div>
+                                                        )}
+                                                        <div className="flex items-center gap-2">
+                                                            <Users size={16} className="text-gray-900" />
+                                                            <span>{fTeams.length} times</span>
+                                                        </div>
+                                                    </div>
+                                                    {champion ? (
+                                                        <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-amber-50 px-3 py-2">
+                                                            <Crown size={16} className="text-amber-500" />
+                                                            <TeamCrest team={champion} size="xs" />
+                                                            <span className="text-sm font-bold text-amber-800 truncate">{champion.name}</span>
+                                                        </div>
+                                                    ) : fTeams.length > 0 && (
+                                                        <div className="mt-4 flex -space-x-2">
+                                                            {fTeams.slice(0, 8).map(t => <TeamCrest key={t.id} team={t} size="sm" />)}
+                                                        </div>
+                                                    )}
+                                                    <span className="mt-5 pt-4 border-t border-gray-100 inline-flex items-center gap-2 text-sm font-bold text-[#093a9f]">
+                                                        Ver festival <ArrowRight size={15} className="group-hover:translate-x-1 transition-transform" />
+                                                    </span>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
 
                 {/* Histórico */}
                 {(pastChampionships.length > 0 || activeChampionships.length === 0) && (
